@@ -1,0 +1,6 @@
+{
+  "name": "Lucha Dojo",
+  "description": "Juego de pelea 2D horizontal inspirado en Tekken y Bloody Roar 2 con multijugador online, rangos, supervivencia y controles táctiles estilo PS2.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

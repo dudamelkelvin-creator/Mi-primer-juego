@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private fighter account, progression, stats, upgrades, and currency balances.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fighterId": { "type": "string" },
+        "username": { "type": "string" },
+        "currentRank": { "type": "string", "enum": ["Novato", "Maestro", "Gran Maestro", "Glorioso"] },
+        "rankPoints": { "type": "integer" },
+        "maxRank": { "type": "string", "enum": ["Novato", "Maestro", "Gran Maestro", "Glorioso"] },
+        "battlePoints": { "type": "integer" },
+        "fightCoins": { "type": "integer" },
+        "diamonds": { "type": "integer" },
+        "quarterKey": { "type": "string" },
+        "unlockedCharacters": { "type": "array" },
+        "hpLevel": { "type": "integer" },
+        "dmgLevel": { "type": "integer" },
+        "resLevel": { "type": "integer" },
+        "blockLevel": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" }
+      },
+      "required": ["uid", "fighterId", "username", "currentRank", "rankPoints", "maxRank", "battlePoints", "fightCoins", "diamonds", "quarterKey", "unlockedCharacters", "hpLevel", "dmgLevel", "resLevel", "blockLevel", "createdAt", "updatedAt"]
+    },
+    "FighterIdEntry": {
+      "title": "FighterIdEntry",
+      "description": "Public non-PII lookup document mapping unique fighterId (LCH-XXXX) to uid.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fighterId": { "type": "string" },
+        "username": { "type": "string" },
+        "currentRank": { "type": "string" },
+        "maxRank": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fighterId", "username", "currentRank", "maxRank", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII Top 100 leaderboard projection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fighterId": { "type": "string" },
+        "username": { "type": "string" },
+        "currentRank": { "type": "string" },
+        "rankPoints": { "type": "integer" },
+        "maxRank": { "type": "string" },
+        "battlePoints": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fighterId", "username", "currentRank", "rankPoints", "maxRank", "battlePoints", "updatedAt"]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "Accepted friend inside user subcollection (max 10).",
+      "type": "object",
+      "properties": {
+        "friendUid": { "type": "string" },
+        "fighterId": { "type": "string" },
+        "username": { "type": "string" },
+        "currentRank": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["friendUid", "fighterId", "username", "currentRank", "createdAt"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Recent rival battle history entry (keeps last 5).",
+      "type": "object",
+      "properties": {
+        "rivalUid": { "type": "string" },
+        "rivalFighterId": { "type": "string" },
+        "rivalName": { "type": "string" },
+        "rivalRank": { "type": "string" },
+        "mode": { "type": "string", "enum": ["rank", "friendly"] },
+        "result": { "type": "string", "enum": ["win", "loss", "draw"] },
+        "stageId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rivalUid", "rivalFighterId", "rivalName", "rivalRank", "mode", "result", "stageId", "createdAt"]
+    },
+    "DiamondTransfer": {
+      "title": "DiamondTransfer",
+      "description": "Inbox transfer ticket for atomic diamond transfers between players.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromFighterId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "toUid": { "type": "string" },
+        "amount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "claimed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromFighterId", "fromName", "toUid", "amount", "status", "createdAt", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request between two fighters.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromFighterId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromRank": { "type": "string" },
+        "toUid": { "type": "string" },
+        "toFighterId": { "type": "string" },
+        "toName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromFighterId", "fromName", "fromRank", "toUid", "toFighterId", "toName", "memberUids", "status", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Private direct message between two fighters.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "memberUids", "text", "createdAt"]
+    },
+    "MatchmakingTicket": {
+      "title": "MatchmakingTicket",
+      "description": "Queue ticket for automatic Rank matchmaking.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fighterId": { "type": "string" },
+        "username": { "type": "string" },
+        "currentRank": { "type": "string" },
+        "rankPoints": { "type": "integer" },
+        "status": { "type": "string", "enum": ["waiting", "matched"] },
+        "roomId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fighterId", "username", "currentRank", "rankPoints", "status", "roomId", "createdAt", "updatedAt"]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Real-time multiplayer fighting room for Rank and Amistoso modes.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string" },
+        "guestUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "mode": { "type": "string", "enum": ["rank", "friendly"] },
+        "status": { "type": "string", "enum": ["inviting", "selecting", "loading", "fighting", "finished", "cancelled", "forfeit"] },
+        "stageId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "guestName": { "type": "string" },
+        "hostFighterId": { "type": "string" },
+        "guestFighterId": { "type": "string" },
+        "hostRank": { "type": "string" },
+        "guestRank": { "type": "string" },
+        "hostCharId": { "type": "string" },
+        "guestCharId": { "type": "string" },
+        "hostReady": { "type": "boolean" },
+        "guestReady": { "type": "boolean" },
+        "hostStats": { "type": "object" },
+        "guestStats": { "type": "object" },
+        "hostState": { "type": "object" },
+        "guestState": { "type": "object" },
+        "hostHeartbeatMs": { "type": "integer" },
+        "guestHeartbeatMs": { "type": "integer" },
+        "roundNumber": { "type": "integer" },
+        "roundTimer": { "type": "number" },
+        "hostRoundsWon": { "type": "integer" },
+        "guestRoundsWon": { "type": "integer" },
+        "winnerUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "guestUid", "memberUids", "mode", "status", "stageId", "hostName", "guestName", "hostFighterId", "guestFighterId", "hostRank", "guestRank", "hostCharId", "guestCharId", "hostReady", "guestReady", "hostHeartbeatMs", "guestHeartbeatMs", "roundNumber", "roundTimer", "hostRoundsWon", "guestRoundsWon", "winnerUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Owner-isolated fighter profile, currency, rank, and upgrade levels."
+    },
+    "/users/{userId}/friends/{friendUid}": {
+      "schema": { "$ref": "FriendEntry" },
+      "description": "User friend list (maximum 10)."
+    },
+    "/users/{userId}/history/{matchId}": {
+      "schema": { "$ref": "HistoryEntry" },
+      "description": "Last 5 rivals from Rank and Amistoso matches."
+    },
+    "/users/{userId}/incoming_transfers/{transferId}": {
+      "schema": { "$ref": "DiamondTransfer" },
+      "description": "Pending diamond transfers sent by other fighters."
+    },
+    "/fighter_ids/{fighterId}": {
+      "schema": { "$ref": "FighterIdEntry" },
+      "description": "Public ID lookup directory (no PII)."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Public Top 100 leaderboard entries (no PII)."
+    },
+    "/friend_requests/{requestId}": {
+      "schema": { "$ref": "FriendRequest" },
+      "description": "Friend requests visible only to sender and recipient."
+    },
+    "/conversations/{convId}/messages/{msgId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Private chat messages between two fighters."
+    },
+    "/matchmaking_queue/{userId}": {
+      "schema": { "$ref": "MatchmakingTicket" },
+      "description": "Rank matchmaking queue tickets."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "MatchRoom" },
+      "description": "Real-time multiplayer match rooms."
+    }
+  }
+}

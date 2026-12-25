@@ -1,0 +1,356 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidRank(r) {
+      return r in ['Novato', 'Maestro', 'Gran Maestro', 'Glorioso'];
+    }
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.uid == userId &&
+        data.fighterId is string && data.fighterId.size() >= 4 && data.fighterId.size() <= 24 &&
+        data.fighterId.matches('^LCH-[A-Z0-9]+$') &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 24 &&
+        isValidRank(data.currentRank) &&
+        data.rankPoints is int && data.rankPoints >= 0 && data.rankPoints <= 100000 &&
+        isValidRank(data.maxRank) &&
+        data.battlePoints is int && data.battlePoints >= 0 && data.battlePoints <= 100000000 &&
+        data.fightCoins is int && data.fightCoins >= 0 && data.fightCoins <= 100000000 &&
+        data.diamonds is int && data.diamonds >= 0 && data.diamonds <= 100000000 &&
+        data.quarterKey is string && data.quarterKey.size() >= 6 && data.quarterKey.size() <= 12 &&
+        data.unlockedCharacters is list && data.unlockedCharacters.size() <= 50 &&
+        (data.unlockedCharacters.size() == 0 || data.unlockedCharacters[0] is string) &&
+        data.hpLevel is int && data.hpLevel >= 0 && data.hpLevel <= 8 &&
+        data.dmgLevel is int && data.dmgLevel >= 0 && data.dmgLevel <= 8 &&
+        data.resLevel is int && data.resLevel >= 0 && data.resLevel <= 8 &&
+        data.blockLevel is int && data.blockLevel >= 0 && data.blockLevel <= 8 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidFighterIdEntry(data) {
+      return data.uid is string && isValidId(data.uid) &&
+        data.fighterId is string && data.fighterId.matches('^LCH-[A-Z0-9]+$') && data.fighterId.size() <= 24 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 24 &&
+        isValidRank(data.currentRank) &&
+        isValidRank(data.maxRank) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.uid == userId &&
+        data.fighterId is string && data.fighterId.size() >= 4 && data.fighterId.size() <= 24 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 24 &&
+        isValidRank(data.currentRank) &&
+        data.rankPoints is int && data.rankPoints >= 0 && data.rankPoints <= 100000 &&
+        isValidRank(data.maxRank) &&
+        data.battlePoints is int && data.battlePoints >= 0 && data.battlePoints <= 100000000 &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendEntry(data) {
+      return data.friendUid is string && isValidId(data.friendUid) &&
+        data.fighterId is string && data.fighterId.size() >= 4 && data.fighterId.size() <= 24 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 24 &&
+        isValidRank(data.currentRank) &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.rivalUid is string && isValidId(data.rivalUid) &&
+        data.rivalFighterId is string && data.rivalFighterId.size() >= 4 && data.rivalFighterId.size() <= 24 &&
+        data.rivalName is string && data.rivalName.size() >= 1 && data.rivalName.size() <= 24 &&
+        isValidRank(data.rivalRank) &&
+        data.mode in ['rank', 'friendly'] &&
+        data.result in ['win', 'loss', 'draw'] &&
+        data.stageId is string && data.stageId.size() >= 1 && data.stageId.size() <= 64 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidDiamondTransfer(data, userId) {
+      return data.fromUid is string && isValidId(data.fromUid) &&
+        data.fromFighterId is string && data.fromFighterId.size() >= 4 && data.fromFighterId.size() <= 24 &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 24 &&
+        data.toUid == userId &&
+        data.amount is int && data.amount >= 1 && data.amount <= 100000 &&
+        data.status in ['pending', 'claimed'] &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendRequest(data) {
+      return data.fromUid is string && isValidId(data.fromUid) &&
+        data.fromFighterId is string && data.fromFighterId.size() >= 4 && data.fromFighterId.size() <= 24 &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 24 &&
+        isValidRank(data.fromRank) &&
+        data.toUid is string && isValidId(data.toUid) &&
+        data.toFighterId is string && data.toFighterId.size() >= 4 && data.toFighterId.size() <= 24 &&
+        data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 24 &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.memberUids[0] is string && data.memberUids[1] is string &&
+        data.fromUid in data.memberUids && data.toUid in data.memberUids &&
+        data.fromUid != data.toUid &&
+        data.status in ['pending', 'accepted', 'rejected'] &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderUid is string && isValidId(data.senderUid) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 24 &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.memberUids[0] is string && data.memberUids[1] is string &&
+        data.senderUid in data.memberUids &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidMatchmakingTicket(data, userId) {
+      return data.uid == userId &&
+        data.fighterId is string && data.fighterId.size() >= 4 && data.fighterId.size() <= 24 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 24 &&
+        isValidRank(data.currentRank) &&
+        data.rankPoints is int && data.rankPoints >= 0 && data.rankPoints <= 100000 &&
+        data.status in ['waiting', 'matched'] &&
+        data.roomId is string && data.roomId.size() <= 128 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidMatchRoom(data) {
+      return data.hostUid is string && isValidId(data.hostUid) &&
+        data.guestUid is string && isValidId(data.guestUid) &&
+        data.hostUid != data.guestUid &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.hostUid in data.memberUids && data.guestUid in data.memberUids &&
+        data.mode in ['rank', 'friendly'] &&
+        data.status in ['inviting', 'selecting', 'loading', 'fighting', 'finished', 'cancelled', 'forfeit'] &&
+        data.stageId is string && data.stageId.size() >= 1 && data.stageId.size() <= 64 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24 &&
+        data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 24 &&
+        data.hostFighterId is string && data.hostFighterId.size() <= 24 &&
+        data.guestFighterId is string && data.guestFighterId.size() <= 24 &&
+        isValidRank(data.hostRank) &&
+        isValidRank(data.guestRank) &&
+        data.hostCharId is string && data.hostCharId.size() <= 64 &&
+        data.guestCharId is string && data.guestCharId.size() <= 64 &&
+        data.hostReady is bool &&
+        data.guestReady is bool &&
+        data.hostHeartbeatMs is int && data.hostHeartbeatMs >= 0 &&
+        data.guestHeartbeatMs is int && data.guestHeartbeatMs >= 0 &&
+        data.roundNumber is int && data.roundNumber >= 1 && data.roundNumber <= 15 &&
+        data.roundTimer is number && data.roundTimer >= 0 && data.roundTimer <= 65 &&
+        data.hostRoundsWon is int && data.hostRoundsWon >= 0 && data.hostRoundsWon <= 5 &&
+        data.guestRoundsWon is int && data.guestRoundsWon >= 0 && data.guestRoundsWon <= 5 &&
+        data.winnerUid is string && data.winnerUid.size() <= 128 &&
+        (!('hostStats' in data) || data.hostStats is map) &&
+        (!('guestStats' in data) || data.guestStats is map) &&
+        (!('hostState' in data) || data.hostState is map) &&
+        (!('guestState' in data) || data.guestState is map) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    // 1. Owner-isolated user profiles
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['uid', 'fighterId', 'username', 'currentRank', 'rankPoints', 'maxRank', 'battlePoints', 'fightCoins', 'diamonds', 'quarterKey', 'unlockedCharacters', 'hpLevel', 'dmgLevel', 'resLevel', 'blockLevel', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'fighterId', 'username', 'currentRank', 'rankPoints', 'maxRank', 'battlePoints', 'fightCoins', 'diamonds', 'quarterKey', 'unlockedCharacters', 'hpLevel', 'dmgLevel', 'resLevel', 'blockLevel', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().fighterId == existing().fighterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['username', 'currentRank', 'rankPoints', 'maxRank', 'battlePoints', 'fightCoins', 'diamonds', 'quarterKey', 'unlockedCharacters', 'hpLevel', 'dmgLevel', 'resLevel', 'blockLevel', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: friends (owner-scoped)
+      match /friends/{friendUid} {
+        allow get: if isOwner(userId) && isValidId(friendUid);
+        allow list: if isOwner(userId);
+        allow create: if (isOwner(userId) || isOwner(friendUid)) && isValidId(friendUid) &&
+          incoming().keys().hasAll(['friendUid', 'fighterId', 'username', 'currentRank', 'createdAt']) &&
+          incoming().keys().hasOnly(['friendUid', 'fighterId', 'username', 'currentRank', 'createdAt']) &&
+          isValidFriendEntry(incoming()) &&
+          incoming().friendUid == friendUid;
+        allow update: if isOwner(userId) && isValidId(friendUid) &&
+          isValidFriendEntry(incoming()) &&
+          incoming().friendUid == existing().friendUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'currentRank']);
+        allow delete: if isOwner(userId) && isValidId(friendUid);
+      }
+
+      // Subcollection: battle history (last 5 rivals)
+      match /history/{matchId} {
+        allow get: if isOwner(userId) && isValidId(matchId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(matchId) &&
+          incoming().keys().hasAll(['rivalUid', 'rivalFighterId', 'rivalName', 'rivalRank', 'mode', 'result', 'stageId', 'createdAt']) &&
+          incoming().keys().hasOnly(['rivalUid', 'rivalFighterId', 'rivalName', 'rivalRank', 'mode', 'result', 'stageId', 'createdAt']) &&
+          isValidHistoryEntry(incoming());
+        allow delete: if isOwner(userId) && isValidId(matchId);
+      }
+
+      // Subcollection: incoming diamond transfers (inbox pattern for atomic cross-user safety)
+      match /incoming_transfers/{transferId} {
+        allow get: if isOwner(userId) && isValidId(transferId);
+        allow list: if isOwner(userId);
+        allow create: if isSignedIn() && isValidId(transferId) &&
+          request.auth.uid != userId &&
+          incoming().fromUid == request.auth.uid &&
+          incoming().status == 'pending' &&
+          incoming().keys().hasAll(['fromUid', 'fromFighterId', 'fromName', 'toUid', 'amount', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['fromUid', 'fromFighterId', 'fromName', 'toUid', 'amount', 'status', 'createdAt', 'updatedAt']) &&
+          isValidDiamondTransfer(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(transferId) &&
+          existing().status == 'pending' &&
+          incoming().status == 'claimed' &&
+          incoming().fromUid == existing().fromUid &&
+          incoming().toUid == existing().toUid &&
+          incoming().amount == existing().amount &&
+          incoming().createdAt == existing().createdAt &&
+          isValidDiamondTransfer(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(transferId);
+      }
+    }
+
+    // 2. Public non-PII fighter ID directory (exact lookup only)
+    match /fighter_ids/{fighterId} {
+      allow get: if isSignedIn() && isValidId(fighterId);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(fighterId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().fighterId == fighterId &&
+        incoming().keys().hasAll(['uid', 'fighterId', 'username', 'currentRank', 'maxRank', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'fighterId', 'username', 'currentRank', 'maxRank', 'updatedAt']) &&
+        isValidFighterIdEntry(incoming());
+      allow update: if isSignedIn() && isValidId(fighterId) &&
+        existing().uid == request.auth.uid &&
+        incoming().uid == existing().uid &&
+        incoming().fighterId == existing().fighterId &&
+        isValidFighterIdEntry(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['username', 'currentRank', 'maxRank', 'updatedAt']);
+      allow delete: if isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // 3. Public non-PII Top 100 leaderboard
+    match /leaderboard/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['uid', 'fighterId', 'username', 'currentRank', 'rankPoints', 'maxRank', 'battlePoints', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'fighterId', 'username', 'currentRank', 'rankPoints', 'maxRank', 'battlePoints', 'updatedAt']) &&
+        isValidLeaderboardEntry(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidLeaderboardEntry(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().fighterId == existing().fighterId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['username', 'currentRank', 'rankPoints', 'maxRank', 'battlePoints', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 4. Friend requests (strictly scoped to memberUids)
+    match /friend_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(requestId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().keys().hasAll(['fromUid', 'fromFighterId', 'fromName', 'fromRank', 'toUid', 'toFighterId', 'toName', 'memberUids', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['fromUid', 'fromFighterId', 'fromName', 'fromRank', 'toUid', 'toFighterId', 'toName', 'memberUids', 'status', 'createdAt', 'updatedAt']) &&
+        isValidFriendRequest(incoming());
+      allow update: if isSignedIn() && isValidId(requestId) &&
+        existing().toUid == request.auth.uid &&
+        existing().status == 'pending' &&
+        incoming().status in ['accepted', 'rejected'] &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().createdAt == existing().createdAt &&
+        isValidFriendRequest(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(requestId) && request.auth.uid in existing().memberUids;
+    }
+
+    // 5. Private chat messages (denormalized memberUids for flat evaluation)
+    match /conversations/{convId}/messages/{msgId} {
+      allow get: if isSignedIn() && isValidId(convId) && isValidId(msgId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && isValidId(convId) && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(convId) && isValidId(msgId) &&
+        incoming().senderUid == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().keys().hasAll(['senderUid', 'senderName', 'memberUids', 'text', 'createdAt']) &&
+        incoming().keys().hasOnly(['senderUid', 'senderName', 'memberUids', 'text', 'createdAt']) &&
+        isValidChatMessage(incoming());
+      allow delete: if isSignedIn() && isValidId(convId) && isValidId(msgId) && existing().senderUid == request.auth.uid;
+    }
+
+    // 6. Rank matchmaking queue (waiting tickets visible for pairing)
+    match /matchmaking_queue/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || existing().status == 'waiting');
+      allow list: if isSignedIn() && resource.data.status == 'waiting';
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().status == 'waiting' &&
+        incoming().keys().hasAll(['uid', 'fighterId', 'username', 'currentRank', 'rankPoints', 'status', 'roomId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'fighterId', 'username', 'currentRank', 'rankPoints', 'status', 'roomId', 'createdAt', 'updatedAt']) &&
+        isValidMatchmakingTicket(incoming(), userId);
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidMatchmakingTicket(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status == 'waiting' &&
+        incoming().status == 'matched' &&
+        incoming().roomId.size() > 0 &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'roomId', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 7. Multiplayer match rooms (Rank & Amistoso, strictly memberUids isolated)
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(roomId) &&
+        incoming().hostUid == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().status in ['inviting', 'selecting'] &&
+        isValidMatchRoom(incoming());
+      allow update: if isSignedIn() && isValidId(roomId) &&
+        request.auth.uid in existing().memberUids &&
+        !(existing().status in ['finished', 'cancelled', 'forfeit']) &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().guestUid == existing().guestUid &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().mode == existing().mode &&
+        incoming().stageId == existing().stageId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidMatchRoom(incoming()) && (
+          // Host actions
+          (request.auth.uid == existing().hostUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'hostCharId', 'hostReady', 'hostStats', 'hostState', 'hostHeartbeatMs', 'roundNumber', 'roundTimer', 'hostRoundsWon', 'guestRoundsWon', 'winnerUid', 'updatedAt'])) ||
+          // Guest actions
+          (request.auth.uid == existing().guestUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'guestCharId', 'guestReady', 'guestStats', 'guestState', 'guestHeartbeatMs', 'roundNumber', 'roundTimer', 'hostRoundsWon', 'guestRoundsWon', 'winnerUid', 'updatedAt']))
+        );
+      allow delete: if isSignedIn() && isValidId(roomId) && request.auth.uid in existing().memberUids;
+    }
+  }
+}
